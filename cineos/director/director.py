@@ -10,21 +10,41 @@ import requests
 from cineos.config import settings
 from cineos.director.catalog import DEFAULT_NEGATIVE, SHOT_LIBRARY, get_shot
 from cineos.models import BeatMap, CreativePlan, FrameObservation, ShotSpec
+from cineos.music.models import MusicBrief, MusicSelection
 
 
 class CinematicDirector:
     def __init__(self):
         self._session = requests.Session()
 
-    def create_plan(self, observations: list[FrameObservation], beat_map: BeatMap, duration: float, concept: str | None = None) -> CreativePlan:
+    def create_plan(self, observations: list[FrameObservation], beat_map: BeatMap, duration: float, concept: str | None = None, music: MusicSelection | None = None) -> CreativePlan:
         if settings.director_use_llm and settings.do_model_access_key:
             try:
-                return self._llm_plan(observations, beat_map, duration, concept)
+                return self._llm_plan(observations, beat_map, duration, concept, music)
             except Exception as exc:
                 print(f"[director] LLM plan failed, using deterministic fallback: {exc}")
-        return self._fallback_plan(observations, beat_map, duration, concept)
+        return self._fallback_plan(observations, beat_map, duration, concept, music)
 
-    def _fallback_plan(self, observations, beat_map, duration, concept) -> CreativePlan:
+    def create_music_brief(self, observations: list[FrameObservation], beat_map: BeatMap, duration: float, concept: str | None = None) -> MusicBrief:
+        """Create a compact soundtrack request before the shot plan is locked."""
+        env = self._infer_concept(observations)
+        energy = max((o.energy for o in observations), default=60)
+        mood = ["cinematic", "energetic"] if energy >= 65 else ["cinematic", "dreamy"]
+        genres = ["electronic", "edm", "house"] if energy >= 70 else ["electronic", "ambient", "chill"]
+        if "beach" in env:
+            genres = ["tropical house", "electronic", "dance"]
+        elif "night" in env or "city" in env:
+            genres = ["electronic", "synthwave", "house"]
+        elif "concert" in env or "festival" in env:
+            genres = ["edm", "electronic", "dance"]
+        bpm = beat_map.bpm or (128 if energy >= 70 else 110)
+        return MusicBrief(
+            mood=mood, genres=genres, bpm_min=max(80, round(bpm - 8, 1)), bpm_max=min(160, round(bpm + 8, 1)),
+            energy="high" if energy >= 70 else "medium", duration_seconds=duration,
+            keywords=[concept or env, "music video", "cinematic"]
+        )
+
+    def _fallback_plan(self, observations, beat_map, duration, concept, music=None) -> CreativePlan:
         concept = concept or self._infer_concept(observations)
         phases = self._phases(duration, beat_map)
         shots: list[ShotSpec] = []
@@ -44,10 +64,10 @@ class CinematicDirector:
         return CreativePlan(
             title="Autonomous Cinematic Remix", concept=concept, duration=duration,
             mood=["cinematic", "dynamic", "music-video"], palette=["amber", "cyan", "magenta", "deep blue"],
-            energy_curve=beat_map.sections, shots=shots,
+            energy_curve=beat_map.sections, shots=shots, music=music,
         )
 
-    def _llm_plan(self, observations, beat_map, duration, concept):
+    def _llm_plan(self, observations, beat_map, duration, concept, music=None):
         catalog_summary = {k: {"category": v["category"], "movement": v["movement"], "environment": v["environment"], "energy": v["energy"]} for k, v in SHOT_LIBRARY.items()}
         schema = ShotSpec.model_json_schema()
         system = """You are an expert film director and music-video editor. Create a short-form cinematic remix plan.
@@ -59,6 +79,7 @@ Output ONLY valid JSON matching the requested top-level structure, with a `shots
             "concept": concept or "autonomous cinematic remix",
             "duration": duration,
             "beat_map": beat_map.model_dump(),
+            "music": music.model_dump() if music else None,
             "observations": [o.model_dump() for o in observations],
             "catalog": catalog_summary,
             "max_shots": settings.director_max_shots,
@@ -85,6 +106,7 @@ Output ONLY valid JSON matching the requested top-level structure, with a `shots
             "palette": data.get("palette", []),
             "energy_curve": data.get("energy_curve", beat_map.sections),
             "shots": data.get("shots", []),
+            "music": music,
         })
         for shot in plan.shots:
             shot.prompt = self._augment_prompt_from_catalog(shot)

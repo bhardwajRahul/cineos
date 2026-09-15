@@ -51,6 +51,16 @@ class Settings:
     candidates_per_shot: int = int(os.getenv("CANDIDATES_PER_SHOT", "2"))
     min_asset_score: int = int(os.getenv("MIN_ASSET_SCORE", "72"))
 
+    music_auto_select: bool = env_bool("MUSIC_AUTO_SELECT", True)
+    music_enable_pixabay: bool = env_bool("MUSIC_ENABLE_PIXABAY", True)
+    music_enable_creatormix: bool = env_bool("MUSIC_ENABLE_CREATORMIX", True)
+    music_source_gain_db: float = float(os.getenv("MUSIC_SOURCE_GAIN_DB", "-3"))
+    music_original_gain_db: float = float(os.getenv("MUSIC_ORIGINAL_GAIN_DB", "-18"))
+    music_duck_original_db: float = float(os.getenv("MUSIC_DUCK_ORIGINAL_DB", "-24"))
+    music_duck_enabled: bool = env_bool("MUSIC_DUCK_ENABLED", True)
+    pixabay_catalog: Path = ROOT / os.getenv("PIXABAY_CATALOG", "music_catalog/pixabay.json")
+    creatormix_catalog: Path = ROOT / os.getenv("CREATORMIX_CATALOG", "music_catalog/creatormix.json")
+
     youtube_upload_enabled: bool = env_bool("YOUTUBE_UPLOAD_ENABLED", False)
     youtube_client_secret_file: Path = ROOT / os.getenv("YOUTUBE_CLIENT_SECRET_FILE", "client_secret.json")
     youtube_token_file: Path = ROOT / os.getenv("YOUTUBE_TOKEN_FILE", "youtube_token.json")

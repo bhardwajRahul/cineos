@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from typing import Literal
+
+from cineos.music.models import MusicSelection
 from pydantic import BaseModel, Field
 
 
@@ -66,6 +68,7 @@ class CreativePlan(BaseModel):
     palette: list[str] = Field(default_factory=list)
     energy_curve: list[dict] = Field(default_factory=list)
     shots: list[ShotSpec] = Field(default_factory=list)
+    music: MusicSelection | None = None
 
 
 class GeneratedAsset(BaseModel):
@@ -100,4 +103,7 @@ class EditPlan(BaseModel):
     duration: float
     clips: list[TimelineClip] = Field(default_factory=list)
     audio_path: str
+    music_path: str = ""
+    music_gain_db: float = -3
+    source_audio_gain_db: float = -18
     output_path: str

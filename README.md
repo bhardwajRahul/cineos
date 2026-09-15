@@ -357,3 +357,61 @@ python examples/test_comfy.py
 ```
 
 Do not run the ComfyUI test until ComfyUI is listening on the configured host.
+
+## Automatic music selection
+
+CineOS now has a Music Director stage that runs **before the final shot plan**:
+
+```text
+source vision + source audio analysis
+        ↓
+MusicBrief (mood / genre / BPM / energy)
+        ↓
+Pixabay + CreatorMix catalogs
+        ↓
+track scoring
+        ↓
+selected soundtrack
+        ↓
+BPM / beat / energy analysis of selected music
+        ↓
+Cinematic Director
+        ↓
+shot plan aligned to the selected soundtrack
+```
+
+The final mix uses the selected music as the primary soundtrack and keeps the original source audio quietly underneath it. The selected track's metadata is stored in the job directory and its attribution is included in the YouTube description when publishing is enabled.
+
+### Important source-access limitation
+
+The provider architecture is intentionally license/terms-aware. Pixabay's current public Developer API documents image and video endpoints, not a public music-search/download API, and Pixabay's current terms prohibit unauthorized automated data extraction. Therefore CineOS **does not scrape Pixabay or use undocumented endpoints**. Download tracks directly from the official Pixabay site and register them in `music_catalog/pixabay.json`.
+
+CreatorMix downloads require a free account. CineOS likewise does not automate credentialed browser scraping or bypass site controls. Download tracks from the official CreatorMix site and register them in `music_catalog/creatormix.json`.
+
+Once tracks are registered, **the selection itself is fully automatic**: CineOS scores all available catalog tracks against the Director's brief, picks the best match, analyzes its BPM/beat map, and plans the generated shots around it.
+
+Pixabay states that its music can be used in commercial video projects under its Content License, but some tracks can still trigger YouTube Content ID claims; keep the track URL/download evidence and prefer tracks without Content ID registration when minimizing claims matters. CreatorMix states that its music can be monetized on YouTube and allows cutting/fading/moving tracks for videos; attribution is recommended where possible.
+
+### Registering a downloaded track
+
+Example:
+
+```bash
+python scripts/register_music.py pixabay music_library/pixabay/my_track.mp3 \\
+  --title "My Track" --artist "Artist" \\
+  --url "https://pixabay.com/music/..." \\
+  --bpm 128 --genre "EDM" --mood "energetic euphoric" \\
+  --tags "electronic festival dance"
+```
+
+For CreatorMix:
+
+```bash
+python scripts/register_music.py creatormix music_library/creatormix/my_track.mp3 \\
+  --title "My Track" --artist "Artist" \\
+  --url "https://creatormix.com/..." \\
+  --bpm 126 --genre "EDM" --mood "energetic" \\
+  --tags "festival electronic"
+```
+
+The registration script measures the downloaded file's duration and stores the license/source metadata alongside it.
