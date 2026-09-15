@@ -40,16 +40,28 @@ class Settings:
     fps: int = int(os.getenv("FPS", "24"))
     target_width: int = int(os.getenv("TARGET_WIDTH", "1080"))
     target_height: int = int(os.getenv("TARGET_HEIGHT", "1920"))
-    default_segment_seconds: float = float(os.getenv("DEFAULT_SEGMENT_SECONDS", "4"))
+    # Director-controlled shot durations. Every generated shot is kept within this range.
+    # These replace the old 2-6s defaults while preserving the existing setting names for compatibility.
+    default_segment_seconds: float = float(os.getenv("DEFAULT_SEGMENT_SECONDS", "7"))
     output_duration_seconds: float = float(os.getenv("OUTPUT_DURATION_SECONDS", "15"))
-    min_segment_seconds: float = float(os.getenv("MIN_SEGMENT_SECONDS", "2"))
-    max_segment_seconds: float = float(os.getenv("MAX_SEGMENT_SECONDS", "6"))
+    min_segment_seconds: float = float(os.getenv("MIN_SEGMENT_SECONDS", "5"))
+    max_segment_seconds: float = float(os.getenv("MAX_SEGMENT_SECONDS", "10"))
     frame_interval_seconds: float = float(os.getenv("FRAME_INTERVAL_SECONDS", "2"))
 
     director_use_llm: bool = env_bool("DIRECTOR_USE_LLM", True)
     director_max_shots: int = int(os.getenv("DIRECTOR_MAX_SHOTS", "18"))
     candidates_per_shot: int = int(os.getenv("CANDIDATES_PER_SHOT", "2"))
     min_asset_score: int = int(os.getenv("MIN_ASSET_SCORE", "72"))
+
+    music_auto_select: bool = env_bool("MUSIC_AUTO_SELECT", True)
+    music_enable_pixabay: bool = env_bool("MUSIC_ENABLE_PIXABAY", True)
+    music_enable_creatormix: bool = env_bool("MUSIC_ENABLE_CREATORMIX", True)
+    music_source_gain_db: float = float(os.getenv("MUSIC_SOURCE_GAIN_DB", "-3"))
+    music_original_gain_db: float = float(os.getenv("MUSIC_ORIGINAL_GAIN_DB", "-18"))
+    music_duck_original_db: float = float(os.getenv("MUSIC_DUCK_ORIGINAL_DB", "-24"))
+    music_duck_enabled: bool = env_bool("MUSIC_DUCK_ENABLED", True)
+    pixabay_catalog: Path = ROOT / os.getenv("PIXABAY_CATALOG", "music_catalog/pixabay.json")
+    creatormix_catalog: Path = ROOT / os.getenv("CREATORMIX_CATALOG", "music_catalog/creatormix.json")
 
     youtube_upload_enabled: bool = env_bool("YOUTUBE_UPLOAD_ENABLED", False)
     youtube_client_secret_file: Path = ROOT / os.getenv("YOUTUBE_CLIENT_SECRET_FILE", "client_secret.json")

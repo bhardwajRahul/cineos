@@ -169,6 +169,33 @@ OUTPUT_DURATION_SECONDS=15
 
 Set it to `0` to use the entire source duration.
 
+## Director-controlled shot duration
+
+Shot duration is no longer a fixed H3 setting. The Cinematic Director chooses both shot count and
+per-shot duration using the selected music BPM/beat density plus scene and energy context.
+
+The hard production range is configurable and defaults to 5-10 seconds, with a 7 second target average:
+
+```env
+DEFAULT_SEGMENT_SECONDS=7
+MIN_SEGMENT_SECONDS=5
+MAX_SEGMENT_SECONDS=10
+```
+
+High-energy drops/peaks, dense rhythms, concerts, festivals, and night/city motion bias shorter.
+Establishing, atmospheric, release, beach/pool, and sparse low-energy sections bias longer. When BPM
+is available, the preferred length is nudged toward roughly 3-5 musical bars and then fitted so the
+shots cover the exact requested output duration without timeline gaps.
+
+For a 15-second remix this typically produces 2 long cinematic shots for sparse/low-energy material
+or 3 fast 5-second shots for dense/high-energy material. Every normal output duration at or above
+5 seconds is partitioned so each shot stays within the configured range; the only exception is an
+output shorter than the configured minimum, where a single shot must necessarily be shorter than the
+minimum to avoid inventing extra duration.
+
+The generated `creative_plan.json` records `duration_rationale` and `timing_basis` for each shot so
+you can see why the Director selected its length.
+
 For short-form content, keeping this around 8–30 seconds makes the Director's shot vocabulary more useful and limits H3 generation cost.
 
 ## The Director layer
@@ -357,3 +384,61 @@ python examples/test_comfy.py
 ```
 
 Do not run the ComfyUI test until ComfyUI is listening on the configured host.
+
+## Automatic music selection
+
+CineOS now has a Music Director stage that runs **before the final shot plan**:
+
+```text
+source vision + source audio analysis
+        ↓
+MusicBrief (mood / genre / BPM / energy)
+        ↓
+Pixabay + CreatorMix catalogs
+        ↓
+track scoring
+        ↓
+selected soundtrack
+        ↓
+BPM / beat / energy analysis of selected music
+        ↓
+Cinematic Director
+        ↓
+shot plan aligned to the selected soundtrack
+```
+
+The final mix uses the selected music as the primary soundtrack and keeps the original source audio quietly underneath it. The selected track's metadata is stored in the job directory and its attribution is included in the YouTube description when publishing is enabled.
+
+### Important source-access limitation
+
+The provider architecture is intentionally license/terms-aware. Pixabay's current public Developer API documents image and video endpoints, not a public music-search/download API, and Pixabay's current terms prohibit unauthorized automated data extraction. Therefore CineOS **does not scrape Pixabay or use undocumented endpoints**. Download tracks directly from the official Pixabay site and register them in `music_catalog/pixabay.json`.
+
+CreatorMix downloads require a free account. CineOS likewise does not automate credentialed browser scraping or bypass site controls. Download tracks from the official CreatorMix site and register them in `music_catalog/creatormix.json`.
+
+Once tracks are registered, **the selection itself is fully automatic**: CineOS scores all available catalog tracks against the Director's brief, picks the best match, analyzes its BPM/beat map, and plans the generated shots around it.
+
+Pixabay states that its music can be used in commercial video projects under its Content License, but some tracks can still trigger YouTube Content ID claims; keep the track URL/download evidence and prefer tracks without Content ID registration when minimizing claims matters. CreatorMix states that its music can be monetized on YouTube and allows cutting/fading/moving tracks for videos; attribution is recommended where possible.
+
+### Registering a downloaded track
+
+Example:
+
+```bash
+python scripts/register_music.py pixabay music_library/pixabay/my_track.mp3 \\
+  --title "My Track" --artist "Artist" \\
+  --url "https://pixabay.com/music/..." \\
+  --bpm 128 --genre "EDM" --mood "energetic euphoric" \\
+  --tags "electronic festival dance"
+```
+
+For CreatorMix:
+
+```bash
+python scripts/register_music.py creatormix music_library/creatormix/my_track.mp3 \\
+  --title "My Track" --artist "Artist" \\
+  --url "https://creatormix.com/..." \\
+  --bpm 126 --genre "EDM" --mood "energetic" \\
+  --tags "festival electronic"
+```
+
+The registration script measures the downloaded file's duration and stores the license/source metadata alongside it.

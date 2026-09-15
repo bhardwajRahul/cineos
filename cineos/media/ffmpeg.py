@@ -29,6 +29,18 @@ def extract_audio(video_path: str | Path, audio_path: str | Path) -> None:
     ])
 
 
+
+def transcode_audio(src: str | Path, dst: str | Path, seconds: float | None = None, loop: bool = False) -> None:
+    cmd = ["ffmpeg", "-y"]
+    if loop:
+        cmd += ["-stream_loop", "-1"]
+    cmd += ["-i", str(src), "-vn", "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le"]
+    if seconds and seconds > 0:
+        cmd += ["-t", f"{seconds:.3f}"]
+    cmd.append(str(dst))
+    run(cmd)
+
+
 def extract_frames(video_path: str | Path, out_dir: str | Path, interval: float = 2.0) -> list[Path]:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -47,7 +59,7 @@ def normalize_clip(src: str | Path, dst: str | Path, width: int, height: int, fp
     run(["ffmpeg", "-y", "-i", str(src), "-vf", vf, "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-movflags", "+faststart", str(dst)])
 
 
-def assemble_clips(clip_paths: list[Path], audio_path: Path, output_path: Path, fps: int = 24, width: int = 1080, height: int = 1920) -> None:
+def assemble_clips(clip_paths: list[Path], audio_path: Path, output_path: Path, fps: int = 24, width: int = 1080, height: int = 1920, music_path: Path | None = None, music_gain_db: float = -3, source_gain_db: float = -18, duck_original: bool = True) -> None:
     if not clip_paths:
         raise ValueError("No video clips to assemble")
 
@@ -65,13 +77,22 @@ def assemble_clips(clip_paths: list[Path], audio_path: Path, output_path: Path, 
         for clip in normalized:
             f.write(f"file '{clip.as_posix()}'\n")
 
-    run([
-        "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(manifest),
-        "-i", str(audio_path), "-map", "0:v:0", "-map", "1:a:0",
-        "-c:v", "libx264", "-preset", "fast", "-crf", "18",
-        "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart",
-        str(output_path)
-    ])
+    cmd = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(manifest)]
+    if music_path:
+        cmd += ["-i", str(music_path), "-i", str(audio_path)]
+        # Music is the primary soundtrack; source audio is retained quietly underneath.
+        source_filter = f"[2:a]volume={source_gain_db}dB[orig]"
+        music_filter = f"[1:a]volume={music_gain_db}dB[music]"
+        if duck_original:
+            # Conservative fixed ducking keeps dialogue/ambient texture audible without
+            # trying to infer speech regions at render time.
+            source_filter = f"[2:a]volume={source_gain_db}dB[orig]"
+        filter_complex = f"{music_filter};{source_filter};[music][orig]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]"
+        cmd += ["-filter_complex", filter_complex, "-map", "0:v:0", "-map", "[aout]"]
+    else:
+        cmd += ["-i", str(audio_path), "-map", "0:v:0", "-map", "1:a:0"]
+    cmd += ["-c:v", "libx264", "-preset", "fast", "-crf", "18", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(output_path)]
+    run(cmd)
 
 
 def trim_to_duration(src: str | Path, dst: str | Path, seconds: float) -> None:
