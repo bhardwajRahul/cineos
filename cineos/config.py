@@ -40,10 +40,12 @@ class Settings:
     fps: int = int(os.getenv("FPS", "24"))
     target_width: int = int(os.getenv("TARGET_WIDTH", "1080"))
     target_height: int = int(os.getenv("TARGET_HEIGHT", "1920"))
-    default_segment_seconds: float = float(os.getenv("DEFAULT_SEGMENT_SECONDS", "4"))
+    # Director-controlled shot durations. Every generated shot is kept within this range.
+    # These replace the old 2-6s defaults while preserving the existing setting names for compatibility.
+    default_segment_seconds: float = float(os.getenv("DEFAULT_SEGMENT_SECONDS", "7"))
     output_duration_seconds: float = float(os.getenv("OUTPUT_DURATION_SECONDS", "15"))
-    min_segment_seconds: float = float(os.getenv("MIN_SEGMENT_SECONDS", "2"))
-    max_segment_seconds: float = float(os.getenv("MAX_SEGMENT_SECONDS", "6"))
+    min_segment_seconds: float = float(os.getenv("MIN_SEGMENT_SECONDS", "5"))
+    max_segment_seconds: float = float(os.getenv("MAX_SEGMENT_SECONDS", "10"))
     frame_interval_seconds: float = float(os.getenv("FRAME_INTERVAL_SECONDS", "2"))
 
     director_use_llm: bool = env_bool("DIRECTOR_USE_LLM", True)

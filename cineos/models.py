@@ -52,6 +52,8 @@ class ShotSpec(BaseModel):
     lighting: str = "cinematic"
     seed: int | None = None
     candidates: int = 1
+    duration_rationale: str = ""
+    timing_basis: str = "scene"
 
     @property
     def duration(self) -> float:

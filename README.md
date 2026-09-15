@@ -169,6 +169,33 @@ OUTPUT_DURATION_SECONDS=15
 
 Set it to `0` to use the entire source duration.
 
+## Director-controlled shot duration
+
+Shot duration is no longer a fixed H3 setting. The Cinematic Director chooses both shot count and
+per-shot duration using the selected music BPM/beat density plus scene and energy context.
+
+The hard production range is configurable and defaults to 5-10 seconds, with a 7 second target average:
+
+```env
+DEFAULT_SEGMENT_SECONDS=7
+MIN_SEGMENT_SECONDS=5
+MAX_SEGMENT_SECONDS=10
+```
+
+High-energy drops/peaks, dense rhythms, concerts, festivals, and night/city motion bias shorter.
+Establishing, atmospheric, release, beach/pool, and sparse low-energy sections bias longer. When BPM
+is available, the preferred length is nudged toward roughly 3-5 musical bars and then fitted so the
+shots cover the exact requested output duration without timeline gaps.
+
+For a 15-second remix this typically produces 2 long cinematic shots for sparse/low-energy material
+or 3 fast 5-second shots for dense/high-energy material. Every normal output duration at or above
+5 seconds is partitioned so each shot stays within the configured range; the only exception is an
+output shorter than the configured minimum, where a single shot must necessarily be shorter than the
+minimum to avoid inventing extra duration.
+
+The generated `creative_plan.json` records `duration_rationale` and `timing_basis` for each shot so
+you can see why the Director selected its length.
+
 For short-form content, keeping this around 8–30 seconds makes the Director's shot vocabulary more useful and limits H3 generation cost.
 
 ## The Director layer
