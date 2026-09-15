@@ -8,7 +8,7 @@ from cineos.models import EditPlan, GeneratedAsset, TimelineClip
 
 
 class Editor:
-    def build_edit_plan(self, selected_assets: list[GeneratedAsset], shots, audio_path: Path, output_path: Path) -> EditPlan:
+    def build_edit_plan(self, selected_assets: list[GeneratedAsset], shots, audio_path: Path, output_path: Path, music_selection=None) -> EditPlan:
         by_shot = {a.shot_id: a for a in selected_assets}
         clips = []
         for shot in sorted(shots, key=lambda s: s.start):
@@ -23,6 +23,7 @@ class Editor:
                 transition_in=shot.transition_in,
                 transition_out=shot.transition_out,
             ))
+        music_path = music_selection.track.local_path if music_selection else ""
         return EditPlan(
             width=settings.target_width,
             height=settings.target_height,
@@ -30,13 +31,16 @@ class Editor:
             duration=max((c.end for c in clips), default=0),
             clips=clips,
             audio_path=str(audio_path),
+            music_path=music_path,
+            music_gain_db=settings.music_source_gain_db,
+            source_audio_gain_db=settings.music_original_gain_db,
             output_path=str(output_path),
         )
 
     def render(self, plan: EditPlan) -> Path:
         assets = [Path(c.asset_path) for c in sorted(plan.clips, key=lambda c: c.start)]
         out = Path(plan.output_path)
-        assemble_clips(assets, Path(plan.audio_path), out, fps=plan.fps, width=plan.width, height=plan.height)
+        assemble_clips(assets, Path(plan.audio_path), out, fps=plan.fps, width=plan.width, height=plan.height, music_path=Path(plan.music_path) if plan.music_path else None, music_gain_db=plan.music_gain_db, source_gain_db=plan.source_audio_gain_db, duck_original=settings.music_duck_enabled)
         return out
 
     def qc(self, output: Path) -> dict:
